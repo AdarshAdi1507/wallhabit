@@ -45,13 +45,12 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.ceil
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Root screen
-// ─────────────────────────────────────────────────────────────────────────────
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InsightsScreen(viewModel: InsightsViewModel) {
+fun InsightsScreen(
+    viewModel: InsightsViewModel,
+    onSettingsClick: () -> Unit = {}
+) {
     val uiState by viewModel.uiState.collectAsState()
     var showAllHabits by remember { mutableStateOf(false) }
 
@@ -64,6 +63,15 @@ fun InsightsScreen(viewModel: InsightsViewModel) {
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
+                },
+                actions = {
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(
+                            Icons.Default.Settings,
+                            contentDescription = "Settings",
+                            tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
@@ -94,10 +102,6 @@ fun InsightsScreen(viewModel: InsightsViewModel) {
         }
     }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Dashboard scroll body
-// ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
 private fun InsightsDashboard(
@@ -152,10 +156,6 @@ private fun InsightsDashboard(
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  1. Time-range selector
-// ─────────────────────────────────────────────────────────────────────────────
-
 @Composable
 private fun TimeRangeSelector(selected: TimeRange, onSelect: (TimeRange) -> Unit) {
     Row(
@@ -197,10 +197,6 @@ private fun TimeRangeSelector(selected: TimeRange, onSelect: (TimeRange) -> Unit
         }
     }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  2. Consistency summary card
-// ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
 private fun ConsistencySummaryCard(
@@ -290,10 +286,6 @@ private fun ConsistencySummaryCard(
         }
     }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  3. Consistency Heatmap
-// ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
 private fun ConsistencyHeatmap(days: List<DayConsistency>, range: TimeRange) {
@@ -422,10 +414,6 @@ private fun RecentAchievementsRow(achievements: List<Achievement>) {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  4. Habit Performance Row
-// ─────────────────────────────────────────────────────────────────────────────
-
 @Composable
 private fun HabitPerformanceRow(habit: Habit) {
     val completionPct = (habit.completionRate * 100).toInt()
@@ -494,25 +482,6 @@ private fun MiniActivityGrid(habit: Habit) {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  5. Progress Trends — bar chart via Canvas
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Owns exactly ONE [animateFloatAsState] for a single chart bar and writes the
- * current animated value into [rates][index].
- *
- * Why a separate composable?
- * Composable calls must be stable in count and order between recompositions.
- * Calling [animateFloatAsState] inside a `bars.map {}` loop violates this rule:
- * when the time range switches (e.g. WEEK→MONTH the count goes 7→4), Compose would
- * see a different number of animation-state slots and produce a runtime crash or
- * silently misassign animation values.
- *
- * By extracting each bar into its own composable and wrapping it with [key], each
- * bar occupies a fixed, labelled slot in the composition tree regardless of list
- * length changes.
- */
 @Composable
 private fun AnimatedBarValue(
     targetRate: Float,
@@ -525,9 +494,7 @@ private fun AnimatedBarValue(
         animationSpec = tween(durationMillis = 800),
         label = "bar_$index"
     )
-    // Write into the shared array so the Canvas (a non-composable lambda) can read it.
     rates[index] = animated
-    // Notify the parent that a new frame value is ready; parent re-draws the Canvas.
     onUpdate()
 }
 
@@ -536,17 +503,9 @@ private fun ProgressTrendsChart(bars: List<WeeklyBar>, range: TimeRange) {
     if (bars.isEmpty()) return
     val primaryColor = MaterialTheme.colorScheme.primary
     val surfaceVariantColor = MaterialTheme.colorScheme.surfaceVariant
-
-    // Allocated once per bar-count change; AnimatedBarValue fills it each frame.
     val animatedRates = remember(bars.size) { FloatArray(bars.size) }
-
-    // Incrementing this causes only the Canvas lambda to re-read animatedRates[],
-    // not the entire composable tree, keeping recomposition cost minimal.
     var drawTick by remember { mutableIntStateOf(0) }
 
-    // One composable per bar — each owns an independent, stable animation slot.
-    // key(bar.label) guarantees correct slot reuse/reset when bars are replaced
-    // (e.g. day labels Mon–Sun ↔ week labels W1–W4) between time range switches.
     bars.forEachIndexed { i, bar ->
         key(bar.label) {
             AnimatedBarValue(
@@ -576,13 +535,11 @@ private fun ProgressTrendsChart(bars: List<WeeklyBar>, range: TimeRange) {
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            // drawTick is read here so this Canvas lambda re-executes on every
-            // animation frame tick, painting the latest values from animatedRates[].
             Canvas(modifier = Modifier
                 .fillMaxWidth()
                 .height(140.dp)
             ) {
-                @Suppress("UNUSED_EXPRESSION") drawTick // establish read dependency
+                @Suppress("UNUSED_EXPRESSION") drawTick
                 val barCount    = bars.size
                 val totalWidth  = size.width
                 val chartHeight = size.height - 24.dp.toPx()
@@ -630,10 +587,6 @@ private fun ProgressTrendsChart(bars: List<WeeklyBar>, range: TimeRange) {
         }
     }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  6. Achievements & Milestones
-// ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
 private fun AchievementsSection(uiState: InsightsUiState) {
@@ -705,10 +658,6 @@ private fun NextMilestoneTile(modifier: Modifier = Modifier, habits: List<Habit>
         }
     }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Helpers
-// ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
 private fun InsightsSectionTitle(title: String) {

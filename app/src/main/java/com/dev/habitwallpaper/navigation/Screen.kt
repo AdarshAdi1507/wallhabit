@@ -15,6 +15,7 @@ sealed class Screen(val route: String) {
     object Insights : Screen("insights")
     object Wallpaper : Screen("wallpaper")
     object Profile : Screen("profile")
+    object Settings : Screen("settings")
     
     object HabitSetup : Screen("habit_setup")
     object HabitDetail : Screen("habit_detail/{habitId}") {

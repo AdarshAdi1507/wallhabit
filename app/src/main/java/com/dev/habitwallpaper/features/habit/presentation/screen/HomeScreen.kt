@@ -51,7 +51,6 @@ import com.dev.habitwallpaper.features.habit.presentation.viewmodel.QuoteViewMod
 import com.dev.habitwallpaper.features.habit.presentation.component.MiniWallpaperPreview
 import com.dev.habitwallpaper.features.habit.presentation.component.ConsistencyIndicatorRow
 import com.dev.habitwallpaper.features.habit.presentation.util.icon
-import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -62,7 +61,8 @@ fun HomeScreen(
     quoteViewModel: QuoteViewModel,
     onAddHabit: () -> Unit,
     onHabitClick: (Long) -> Unit,
-    onWallpaperClick: () -> Unit
+    onWallpaperClick: () -> Unit,
+    onSettingsClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val quoteUiState by quoteViewModel.uiState.collectAsState()
@@ -81,6 +81,13 @@ fun HomeScreen(
                     )
                 },
                 actions = {
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(
+                            Icons.Default.Settings,
+                            contentDescription = "Settings",
+                            tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                        )
+                    }
                     IconButton(onClick = onAddHabit) {
                         Icon(
                             Icons.Default.AddCircle,

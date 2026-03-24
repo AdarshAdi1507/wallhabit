@@ -28,6 +28,14 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "com.google.dagger.hilt.android.testing.HiltTestRunner"
+        val githubToken = localProps.getProperty("GITHUB_TOKEN") ?: ""
+
+        // GitHub token for contribution tracking (replace with a real token in production)
+        buildConfigField(
+            "String",
+            "GITHUB_TOKEN",
+            "\"\""
+        )
 
         // Export Room schema for migration testing
         ksp {
@@ -86,6 +94,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {

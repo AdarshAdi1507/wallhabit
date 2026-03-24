@@ -69,4 +69,21 @@ class AlarmScheduler(private val context: Context) {
             )
         }
     }
+
+    fun cancelHabitReminders(habit: Habit) {
+        cancelAlarm(habit.id.toInt())         // pre-reminder
+        cancelAlarm(habit.id.toInt() + 1000)  // main reminder
+    }
+
+    private fun cancelAlarm(requestCode: Int) {
+        val intent = Intent(context, ReminderReceiver::class.java)
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        ) ?: return
+        alarmManager.cancel(pendingIntent)
+        pendingIntent.cancel()
+    }
 }

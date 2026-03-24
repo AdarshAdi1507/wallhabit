@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +27,8 @@ import androidx.compose.ui.Modifier
 import com.dev.habitwallpaper.core.background.QuoteWorkScheduler
 import com.dev.habitwallpaper.domain.repository.UserPreferencesRepository
 import com.dev.habitwallpaper.features.habit.presentation.screen.MainScreen
+import com.dev.habitwallpaper.features.settings.domain.model.AppTheme
+import com.dev.habitwallpaper.features.settings.presentation.SettingsViewModel
 import com.dev.habitwallpaper.ui.theme.HabitWallpaperTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -36,6 +40,9 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var userPreferencesRepository: UserPreferencesRepository
     @Inject lateinit var quoteWorkScheduler: QuoteWorkScheduler
 
+    // Scoped to Activity so the theme StateFlow survives configuration changes.
+    private val settingsViewModel: SettingsViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -44,7 +51,15 @@ class MainActivity : ComponentActivity() {
         quoteWorkScheduler.scheduleQuoteNotifications()
 
         setContent {
-            HabitWallpaperTheme {
+            val appTheme by settingsViewModel.appTheme.collectAsState()
+            val systemDark = isSystemInDarkTheme()
+            val useDarkTheme = when (appTheme) {
+                AppTheme.LIGHT  -> false
+                AppTheme.DARK   -> true
+                AppTheme.SYSTEM -> systemDark
+            }
+
+            HabitWallpaperTheme(darkTheme = useDarkTheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background

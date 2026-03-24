@@ -466,6 +466,28 @@ fun HabitSetupScreen(
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 modifier = Modifier.padding(horizontal = 0.dp)
                             )
+
+                            // GitHub tracking status chip
+                            if (uiState.isGitHubTrackingEnabled) {
+                                AssistChip(
+                                    onClick = { viewModel.clearGitHubTracking() },
+                                    label = { Text("GitHub: @${uiState.githubUsername}") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Hub,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Remove GitHub tracking",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -525,6 +547,144 @@ fun HabitSetupScreen(
                 TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
             },
             text = { TimePicker(state = timePickerState) }
+        )
+    }
+
+    // --- GITHUB MONITORING DIALOG ---
+    if (uiState.showGitHubDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.onGitHubDialogDismiss() },
+            icon = { Icon(Icons.Default.Hub, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            title = { Text("Track GitHub Contributions?") },
+            text = {
+                Text(
+                    "Do you want to monitor your GitHub contributions for this habit? " +
+                    "Your public commit activity will automatically mark this habit as completed each day.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.onGitHubDialogConfirm() }) {
+                    Text("Yes, Connect GitHub")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.onGitHubDialogDismiss() }) {
+                    Text("No Thanks")
+                }
+            }
+        )
+    }
+
+    // --- GITHUB USERNAME PROMPT DIALOG (with live validation) ---
+    if (uiState.showGitHubUsernamePrompt) {
+        val validationStatus = uiState.githubValidationStatus
+        val isValidating = validationStatus == com.dev.habitwallpaper.features.habit.presentation.state.GitHubValidationStatus.VALIDATING
+        val isConfirmEnabled = validationStatus == com.dev.habitwallpaper.features.habit.presentation.state.GitHubValidationStatus.VALID
+
+        AlertDialog(
+            onDismissRequest = {
+                if (!isValidating) viewModel.onGitHubUsernameDialogDismiss()
+            },
+            icon = {
+                Icon(
+                    imageVector = if (isConfirmEnabled) Icons.Default.CheckCircle else Icons.Default.AccountCircle,
+                    contentDescription = null,
+                    tint = if (isConfirmEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            title = { Text("Connect GitHub Account") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Enter your public GitHub username. Only public contribution data will be used.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+
+                    OutlinedTextField(
+                        value = uiState.githubUsername,
+                        onValueChange = { viewModel.onGitHubUsernameChange(it) },
+                        label = { Text("GitHub Username") },
+                        placeholder = { Text("e.g., octocat") },
+                        singleLine = true,
+                        enabled = !isValidating,
+                        isError = validationStatus == com.dev.habitwallpaper.features.habit.presentation.state.GitHubValidationStatus.INVALID ||
+                                  validationStatus == com.dev.habitwallpaper.features.habit.presentation.state.GitHubValidationStatus.ERROR,
+                        leadingIcon = { Icon(Icons.Default.AlternateEmail, contentDescription = null) },
+                        trailingIcon = {
+                            when (validationStatus) {
+                                com.dev.habitwallpaper.features.habit.presentation.state.GitHubValidationStatus.VALIDATING ->
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                com.dev.habitwallpaper.features.habit.presentation.state.GitHubValidationStatus.VALID ->
+                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                com.dev.habitwallpaper.features.habit.presentation.state.GitHubValidationStatus.INVALID,
+                                com.dev.habitwallpaper.features.habit.presentation.state.GitHubValidationStatus.ERROR ->
+                                    Icon(Icons.Default.Error, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                else -> {}
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // Status feedback message
+                    when (validationStatus) {
+                        com.dev.habitwallpaper.features.habit.presentation.state.GitHubValidationStatus.VALIDATING ->
+                            Text(
+                                "Connecting to GitHub…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        com.dev.habitwallpaper.features.habit.presentation.state.GitHubValidationStatus.VALID ->
+                            Text(
+                                "✓ Connected to GitHub successfully",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        com.dev.habitwallpaper.features.habit.presentation.state.GitHubValidationStatus.INVALID ->
+                            Text(
+                                "Invalid GitHub username. Please check and try again.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        com.dev.habitwallpaper.features.habit.presentation.state.GitHubValidationStatus.ERROR ->
+                            Text(
+                                "Network error. Check your connection and try again.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        else -> {}
+                    }
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // "Check" button: fires the API validation call
+                    if (!isConfirmEnabled) {
+                        TextButton(
+                            onClick = { viewModel.validateGitHubUsername() },
+                            enabled = uiState.githubUsername.isNotBlank() && !isValidating
+                        ) {
+                            Text("Check Username")
+                        }
+                    }
+                    // "Connect" button: only active after VALID
+                    TextButton(
+                        onClick = { viewModel.onGitHubUsernameConfirm() },
+                        enabled = isConfirmEnabled
+                    ) {
+                        Text("Connect")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { viewModel.onGitHubUsernameDialogDismiss() },
+                    enabled = !isValidating
+                ) {
+                    Text("Cancel")
+                }
+            }
         )
     }
 }

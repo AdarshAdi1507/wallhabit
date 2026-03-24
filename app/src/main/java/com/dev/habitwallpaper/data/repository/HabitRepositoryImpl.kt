@@ -163,7 +163,8 @@ class HabitRepositoryImpl @Inject constructor(
         goalValue = goalValue,
         color = color,
         icon = icon,
-        isPaused = isPaused
+        isPaused = isPaused,
+        githubUsername = githubUsername
     )
 
     private fun HabitWithCompletions.toDomain(): Habit {
@@ -198,7 +199,8 @@ class HabitRepositoryImpl @Inject constructor(
             goalValue = this.habit.goalValue,
             color = this.habit.color,
             icon = this.habit.icon,
-            isPaused = this.habit.isPaused
+            isPaused = this.habit.isPaused,
+            githubUsername = this.habit.githubUsername
         )
     }
 }

@@ -61,4 +61,10 @@ interface HabitDao {
 
     @Query("SELECT * FROM completions WHERE habitId = :habitId AND date = :date")
     suspend fun getCompletionForDate(habitId: Long, date: Long): CompletionEntity?
+
+    @Query("DELETE FROM habits")
+    suspend fun deleteAllHabits()
+
+    @Query("DELETE FROM completions")
+    suspend fun deleteAllCompletions()
 }

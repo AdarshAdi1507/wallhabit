@@ -25,6 +25,8 @@ import com.dev.habitwallpaper.features.habit.presentation.viewmodel.OnboardingVi
 import com.dev.habitwallpaper.features.habit.presentation.viewmodel.QuoteViewModel
 import com.dev.habitwallpaper.features.habit.presentation.viewmodel.WallpaperCustomizationViewModel
 import com.dev.habitwallpaper.features.habit.presentation.viewmodel.WallpaperSelectionViewModel
+import com.dev.habitwallpaper.features.settings.presentation.SettingsScreen
+import com.dev.habitwallpaper.features.settings.presentation.SettingsViewModel
 
 @Composable
 fun NavGraph(
@@ -63,6 +65,9 @@ fun NavGraph(
                 },
                 onWallpaperClick = {
                     navController.navigate(Screen.Wallpaper.route)
+                },
+                onSettingsClick = {
+                    navController.navigate(Screen.Settings.route)
                 }
             )
         }
@@ -75,13 +80,21 @@ fun NavGraph(
                 onHabitClick = { habitId -> navController.navigate(Screen.HabitDetail.createRoute(habitId)) },
                 onEditHabit = { habitId ->
                     navController.navigate(Screen.HabitDetail.createRoute(habitId))
+                },
+                onSettingsClick = {
+                    navController.navigate(Screen.Settings.route)
                 }
             )
         }
 
         composable(Screen.Insights.route) {
             val viewModel: InsightsViewModel = hiltViewModel()
-            InsightsScreen(viewModel = viewModel)
+            InsightsScreen(
+                viewModel = viewModel,
+                onSettingsClick = {
+                    navController.navigate(Screen.Settings.route)
+                }
+            )
         }
 
         composable(Screen.Wallpaper.route) {
@@ -108,7 +121,19 @@ fun NavGraph(
         }
 
         composable(Screen.Profile.route) {
-            // Placeholder for Profile
+            val viewModel: SettingsViewModel = hiltViewModel()
+            SettingsScreen(
+                onBackClick = { navController.popBackStack() },
+                viewModel = viewModel
+            )
+        }
+
+        composable(Screen.Settings.route) {
+            val viewModel: SettingsViewModel = hiltViewModel()
+            SettingsScreen(
+                onBackClick = { navController.popBackStack() },
+                viewModel = viewModel
+            )
         }
 
         composable(Screen.HabitSetup.route) {

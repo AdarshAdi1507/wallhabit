@@ -24,6 +24,7 @@ object DatabaseModule {
             HabitDatabase::class.java,
             HabitDatabase.DATABASE_NAME
         )
+        .addMigrations(HabitDatabase.MIGRATION_11_12)
         .fallbackToDestructiveMigration() // Added for development simplicity during schema changes
         .build()
     }

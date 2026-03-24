@@ -42,6 +42,7 @@ import com.dev.habitwallpaper.core.designsystem.toCompose
 import com.dev.habitwallpaper.core.wallpaper.LiveWallpaperService
 import com.dev.habitwallpaper.domain.model.Achievement
 import com.dev.habitwallpaper.domain.model.Habit
+import com.dev.habitwallpaper.domain.model.HabitCompletion
 import com.dev.habitwallpaper.domain.model.Milestone
 import com.dev.habitwallpaper.domain.model.TrackingType
 import com.dev.habitwallpaper.features.habit.presentation.util.displayName
@@ -49,7 +50,7 @@ import com.dev.habitwallpaper.features.habit.presentation.util.icon
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-
+//just co
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HabitDetailScreen(
@@ -59,7 +60,9 @@ fun HabitDetailScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     var showCelebration by remember { mutableStateOf<Achievement?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
+    // One-shot milestone event
     LaunchedEffect(Unit) {
         viewModel.eventFlow.collect { event ->
             if (event is HabitDetailEvent.AchievementReached) {
@@ -70,7 +73,37 @@ fun HabitDetailScreen(
         }
     }
 
+    // Show sync feedback as Snackbars
+    LaunchedEffect(uiState.syncMessage) {
+        uiState.syncMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearSyncFeedback()
+        }
+    }
+    LaunchedEffect(uiState.syncError) {
+        uiState.syncError?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearSyncFeedback()
+        }
+    }
+
+    // Contribution history bottom sheet
+    if (uiState.showHistorySheet) {
+        ModalBottomSheet(
+            onDismissRequest = { viewModel.dismissHistorySheet() },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            ContributionHistorySheet(
+                isLoading = uiState.isLoadingHistory,
+                contributions = uiState.contributionHistory,
+                error = uiState.historyError,
+                onDismiss = { viewModel.dismissHistorySheet() }
+            )
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Habit Details", fontWeight = FontWeight.Bold) },
@@ -84,9 +117,7 @@ fun HabitDetailScreen(
                         Icon(Icons.Default.MoreVert, contentDescription = "Options")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFFF8F8F8)
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF8F8F8))
             )
         },
         containerColor = Color(0xFFF8F8F8)
@@ -97,23 +128,25 @@ fun HabitDetailScreen(
             }
         } else {
             uiState.habit?.let { habit ->
+                val isGitHubHabit = !habit.githubUsername.isNullOrBlank()
+
                 Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 140.dp),
+                        contentPadding = PaddingValues(bottom = 160.dp),
                         verticalArrangement = Arrangement.spacedBy(24.dp)
                     ) {
-                        item { 
+                        item {
                             HabitHeader(
                                 habit = habit,
                                 onTogglePriority = { viewModel.setAsWallpaper() },
                                 onEdit = { /* TODO: Navigate to Edit */ }
-                            ) 
+                            )
                         }
                         item { ProgressOverview(habit) }
-                        
+
                         uiState.nextMilestone?.let { milestone ->
-                            item { 
+                            item {
                                 MilestoneProgress(
                                     currentStreak = habit.currentStreak,
                                     nextMilestone = milestone,
@@ -123,14 +156,17 @@ fun HabitDetailScreen(
                         }
 
                         item { GoalInformation(habit) }
-                        item { 
+                        item {
                             ConsistencyMap(
                                 habit = habit,
-                                onToggleDate = { date -> viewModel.toggleCompletion(date) }
-                            ) 
+                                onToggleDate = { date ->
+                                    if (!isGitHubHabit) viewModel.toggleCompletion(date)
+                                },
+                                tapEnabled = !isGitHubHabit
+                            )
                         }
                         item { HabitStatistics(habit) }
-                        
+
                         if (uiState.achievements.isNotEmpty()) {
                             item { AchievementHistory(uiState.achievements) }
                         }
@@ -138,7 +174,11 @@ fun HabitDetailScreen(
                         if (habit.trackingType == TrackingType.NUMERIC) {
                             item { RecentLoggedValues(habit) }
                         }
-                        
+
+                        if (isGitHubHabit) {
+                            item { GitHubBadge(username = habit.githubUsername!!) }
+                        }
+
                         item {
                             TextButton(
                                 onClick = { /* TODO: Pause Habit */ },
@@ -152,7 +192,7 @@ fun HabitDetailScreen(
                         }
                     }
 
-                    // Bottom Actions
+                    // ── Bottom Action Bar ──────────────────────────────────
                     Surface(
                         modifier = Modifier.align(Alignment.BottomCenter),
                         shadowElevation = 12.dp,
@@ -160,8 +200,8 @@ fun HabitDetailScreen(
                         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -180,37 +220,95 @@ fun HabitDetailScreen(
                                     modifier = Modifier.weight(1f).height(56.dp),
                                     shape = RoundedCornerShape(18.dp),
                                     enabled = habit.isWallpaperSelected,
-                                    border = BorderStroke(1.5.dp, HabitColors.FOREST_DEEP.toCompose().copy(alpha = if (habit.isWallpaperSelected) 0.3f else 0.1f))
+                                    border = BorderStroke(
+                                        1.5.dp,
+                                        HabitColors.FOREST_DEEP.toCompose().copy(alpha = if (habit.isWallpaperSelected) 0.3f else 0.1f)
+                                    )
                                 ) {
                                     Icon(Icons.Default.Wallpaper, contentDescription = null)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text("Preview", fontWeight = FontWeight.Bold)
                                 }
 
-                                Button(
-                                    onClick = { viewModel.toggleCompletion() },
-                                    modifier = Modifier.weight(1.3f).height(56.dp),
+                                if (isGitHubHabit) {
+                                    // GitHub habit → Sync button instead of Mark Done
+                                    Button(
+                                        onClick = { viewModel.syncGitHubContributions() },
+                                        modifier = Modifier.weight(1.3f).height(56.dp),
+                                        shape = RoundedCornerShape(18.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = HabitColors.FOREST_DEEP.toCompose()
+                                        ),
+                                        enabled = !uiState.isSyncing
+                                    ) {
+                                        if (uiState.isSyncing) {
+                                            CircularProgressIndicator(
+                                                color = Color.White,
+                                                modifier = Modifier.size(20.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                        } else {
+                                            Icon(Icons.Default.Sync, contentDescription = null)
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            if (uiState.isSyncing) "Syncing…" else "Sync GitHub",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp
+                                        )
+                                    }
+                                } else {
+                                    // Manual habit → Mark Done
+                                    Button(
+                                        onClick = { viewModel.toggleCompletion() },
+                                        modifier = Modifier.weight(1.3f).height(56.dp),
+                                        shape = RoundedCornerShape(18.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (habit.isCompletedToday) Color.LightGray else HabitColors.FOREST_DEEP.toCompose()
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = if (habit.isCompletedToday) Icons.Default.CheckCircle else Icons.Default.Add,
+                                            contentDescription = null
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            if (habit.isCompletedToday) "Completed" else "Mark Done",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 16.sp
+                                        )
+                                    }
+                                }
+                            }
+
+                            // "Show all previous contributions" — GitHub habits only
+                            if (isGitHubHabit) {
+                                OutlinedButton(
+                                    onClick = { viewModel.loadContributionHistory() },
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
                                     shape = RoundedCornerShape(18.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (habit.isCompletedToday) Color.LightGray else HabitColors.FOREST_DEEP.toCompose()
+                                    border = BorderStroke(
+                                        1.dp,
+                                        HabitColors.FOREST_DEEP.toCompose().copy(alpha = 0.4f)
                                     )
                                 ) {
                                     Icon(
-                                        imageVector = if (habit.isCompletedToday) Icons.Default.CheckCircle else Icons.Default.Add,
-                                        contentDescription = null
+                                        imageVector = Icons.Default.History,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        if (habit.isCompletedToday) "Completed" else "Mark Done",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp
+                                        "Show all previous contributions",
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 14.sp
                                     )
                                 }
                             }
                         }
                     }
 
-                    // Celebration Overlay
+                    // Celebration overlay
                     AnimatedVisibility(
                         visible = showCelebration != null,
                         enter = fadeIn() + scaleIn(initialScale = 0.8f),
@@ -542,7 +640,8 @@ fun InfoBox(label: String, value: String, modifier: Modifier = Modifier) {
 @Composable
 fun ConsistencyMap(
     habit: Habit,
-    onToggleDate: (LocalDate) -> Unit
+    onToggleDate: (LocalDate) -> Unit,
+    tapEnabled: Boolean = true
 ) {
     val today = LocalDate.now()
     val startDate = habit.startDate
@@ -611,7 +710,7 @@ fun ConsistencyMap(
                                                 )
                                                 .let { 
                                                     if (!isFuture) {
-                                                        it.clickable { onToggleDate(date) }
+                                                        it.clickable(enabled = tapEnabled) { onToggleDate(date) }
                                                     } else it
                                                 }
                                                 .let { 
@@ -749,3 +848,199 @@ fun SectionHeader(title: String) {
         modifier = Modifier.padding(horizontal = 4.dp)
     )
 }
+
+// ── GitHub-specific composables ───────────────────────────────────────────────
+
+/** Inline badge shown in the habit detail list when GitHub tracking is active. */
+@Composable
+fun GitHubBadge(username: String) {
+    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+        SectionHeader("GitHub Tracking")
+        Spacer(modifier = Modifier.height(12.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = HabitColors.FOREST_DEEP.toCompose().copy(alpha = 0.1f),
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Hub,
+                        contentDescription = null,
+                        tint = HabitColors.FOREST_DEEP.toCompose(),
+                        modifier = Modifier.padding(8.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = "Connected to GitHub",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.Gray
+                    )
+                    Text(
+                        text = "@$username",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = HabitColors.FOREST_DEEP.toCompose()
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Content for the contribution history bottom sheet.
+ * Displays a scrollable list of [HabitCompletion] items sorted newest-first.
+ * This data is purely UI-level and is never written to the Room database.
+ */
+@Composable
+fun ContributionHistorySheet(
+    isLoading: Boolean,
+    contributions: List<HabitCompletion>,
+    error: String?,
+    onDismiss: () -> Unit
+) {
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("EEE, MMM d yyyy") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Handle bar + title
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .width(40.dp).height(4.dp)
+                    .background(Color.LightGray, CircleShape)
+                    .align(Alignment.TopCenter)
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Contribution History",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = "Close")
+            }
+        }
+
+        when {
+            isLoading -> {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(200.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        CircularProgressIndicator(color = HabitColors.FOREST_DEEP.toCompose())
+                        Text("Loading contributions…", color = Color.Gray, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+
+            error != null -> {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(40.dp))
+                        Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+
+            contributions.isEmpty() -> {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "No contributions found in the selected range.",
+                        color = Color.Gray,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            else -> {
+                Text(
+                    "${contributions.size} active days found",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray
+                )
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    items(contributions, key = { it.date.toEpochDay() }) { contribution ->
+                        ContributionHistoryItem(contribution, dateFormatter)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContributionHistoryItem(contribution: HabitCompletion, formatter: DateTimeFormatter) {
+    val count = contribution.value.toInt()
+    // Intensity: dim for 1–3, mid for 4–9, bright for 10+
+    val tileColor = when {
+        count >= 10 -> HabitColors.GRID_HIGH.toCompose()
+        count >= 4  -> HabitColors.GRID_MEDIUM.toCompose()
+        else        -> HabitColors.GRID_LOW.toCompose()
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFFF8F8F8), RoundedCornerShape(12.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .background(tileColor, RoundedCornerShape(3.dp))
+            )
+            Text(
+                contribution.date.format(formatter),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+        }
+        Text(
+            "$count contribution${if (count != 1) "s" else ""}",
+            style = MaterialTheme.typography.bodySmall,
+            color = HabitColors.FOREST_DEEP.toCompose(),
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+

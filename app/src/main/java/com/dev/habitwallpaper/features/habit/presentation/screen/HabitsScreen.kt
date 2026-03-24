@@ -31,19 +31,14 @@ fun HabitsScreen(
     viewModel: HabitsViewModel,
     onAddHabit: () -> Unit,
     onHabitClick: (Long) -> Unit,
-    onEditHabit: (Long) -> Unit
+    onEditHabit: (Long) -> Unit,
+    onSettingsClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
     Scaffold(
-        // The inner Scaffold is the sole owner of window insets for this screen.
-        // WindowInsets.safeDrawing ensures the TopAppBar absorbs the status bar height
-        // exactly once — the outer MainScreen Scaffold uses WindowInsets(0).
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            // CenterAlignedTopAppBar is a proper Material 3 component that internally
-            // consumes WindowInsets.statusBars, so the title renders below the status
-            // bar on all devices regardless of status bar height.
             CenterAlignedTopAppBar(
                 title = {
                     Text(
@@ -54,6 +49,13 @@ fun HabitsScreen(
                     )
                 },
                 actions = {
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(
+                            Icons.Default.Settings,
+                            contentDescription = "Settings",
+                            tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                        )
+                    }
                     IconButton(onClick = onAddHabit) {
                         Icon(
                             Icons.Default.Add,
@@ -128,7 +130,6 @@ fun HabitsScreen(
                     contentPadding = PaddingValues(bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // ── Search + filter chips pinned at the top of the list ──
                     stickyHeader(key = "search_filter") {
                         Column(
                             modifier = Modifier
@@ -184,7 +185,6 @@ fun HabitsScreen(
                         }
                     }
 
-                    // ── Habit cards ─────────────────────────────────────────
                     items(uiState.habits, key = { it.id }) { habit ->
                         HabitManagementCard(
                             habit = habit,
@@ -197,7 +197,6 @@ fun HabitsScreen(
                         )
                     }
 
-                    // Bottom breathing room so last card clears the nav bar
                     item { Spacer(modifier = Modifier.height(80.dp)) }
                 }
             }

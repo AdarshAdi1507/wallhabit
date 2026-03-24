@@ -22,5 +22,6 @@ data class HabitEntity(
     val goalValue: Float = 1f,
     val color: Int? = null,
     val icon: String? = null,
-    val isPaused: Boolean = false
+    val isPaused: Boolean = false,
+    val githubUsername: String? = null
 )

@@ -1,5 +1,55 @@
 <resources>
     <string name="app_name">Wall-Habtify</string>
+    <string name="settings">Settings</string>
+
+    <!-- Settings Sections -->
+    <string name="section_general">General</string>
+    <string name="section_notifications">Notifications</string>
+    <string name="section_wallpaper">Wallpaper</string>
+    <string name="section_appearance">Appearance</string>
+    <string name="section_data">Data</string>
+    <string name="section_about">About</string>
+
+    <!-- General Settings -->
+    <string name="user_name">User Name</string>
+    <string name="user_name_hint">Enter your name</string>
+    <string name="start_of_week">Start of Week</string>
+    <string name="default_habit_duration">Default Habit Duration</string>
+    <string name="days_format">%d days</string>
+
+    <!-- Notifications -->
+    <string name="enable_notifications">Enable Notifications</string>
+    <string name="reminder_time">Reminder Time</string>
+    <string name="motivational_quotes">Motivational Quotes</string>
+    <string name="quotes_subtitle">Show quotes on lock screen</string>
+
+    <!-- Wallpaper -->
+    <string name="auto_update_wallpaper">Auto-update Wallpaper</string>
+    <string name="refresh_wallpaper">Refresh Wallpaper</string>
+    <string name="reset_wallpaper">Reset Wallpaper Customization</string>
+    <string name="reset_wallpaper_confirm">Are you sure you want to reset all wallpaper customizations? This cannot be undone.</string>
+
+    <!-- Appearance -->
+    <string name="app_theme">App Theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_system">System Default</string>
+
+    <!-- Data -->
+    <string name="reset_all_data">Reset All Data</string>
+    <string name="reset_all_data_confirm">This will permanently delete all your habits, logs, and settings. This action is destructive and cannot be undone.</string>
+
+    <!-- About -->
+    <string name="app_version">App Version</string>
+    <string name="rate_app">Rate App</string>
+    <string name="share_app">Share App</string>
+
+    <!-- Common -->
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="ok">OK</string>
+    <string name="reset">Reset</string>
+
     <array name="com_google_android_gms_fonts_certs">
         <item>@array/com_google_android_gms_fonts_certs_dev</item>
         <item>@array/com_google_android_gms_fonts_certs_prod</item>
